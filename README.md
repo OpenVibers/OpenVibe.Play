@@ -151,5 +151,5 @@ AGPL-3.0. Part of the [OpenVibe network](https://openvibe.network).
 <!-- versions:start -->
 - openvibe-contracts: v0.477.0
 - openvibe-sdk: v0.227.0
-- openvibe-shared: v4.468.0
+- openvibe-shared: v4.472.0
 <!-- versions:end -->
