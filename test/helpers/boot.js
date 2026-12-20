@@ -8,7 +8,8 @@ process.env.PLAY_API_RATE_LIMIT_PER_MIN = process.env.PLAY_API_RATE_LIMIT_PER_MI
  * returns a small HTTP client. Every test file gets its own.
  *
  *   const t = await boot();
- *   t.get(path, { as: user, bearer, json, form, headers, method, cookie })
+ *   t.get(path, { as: user, bearer, json, form, headers, method, cookie, timeoutMs })
+ *   A request that never got an answer is thrown with `how`: 'timeout', 'refused' or 'unreadable'.
  *   t.signIn(user) → cookie header value (play_at = a Network user token, as after /auth/callback)
  *   t.logs(), t.dbDump()
  */
@@ -53,10 +54,25 @@ async function boot(opts = {}) {
         let body = o.body;
         if (o.json !== undefined) { body = JSON.stringify(o.json); headers['content-type'] = 'application/json'; }
         if (o.form) { body = new URLSearchParams({ ...o.form }).toString(); headers['content-type'] = 'application/x-www-form-urlencoded'; }
-        const res = await fetch(base + p, { method: o.method || (body ? 'POST' : 'GET'), headers, body, redirect: 'manual' });
-        const buf = Buffer.from(await res.arrayBuffer());
+        const opts = { method: o.method || (body ? 'POST' : 'GET'), headers, body, redirect: 'manual' };
+        if (o.timeoutMs > 0) opts.signal = AbortSignal.timeout(o.timeoutMs);
+        let res;
+        try {
+            res = await fetch(base + p, opts);
+        } catch (e) {
+            // The answer never came: the request was refused, or it ran out of time. The caller is told which.
+            const timedOut = !!(e && (e.name === 'TimeoutError' || e.name === 'AbortError' || e.code === 'UND_ERR_HEADERS_TIMEOUT' || e.code === 'ETIMEDOUT' || /timed? ?out/i.test(String(e.message || ''))));
+            throw Object.assign(e instanceof Error ? e : new Error(String(e)), { how: timedOut ? 'timeout' : 'refused' });
+        }
+        let buf;
+        try {
+            buf = Buffer.from(await res.arrayBuffer());
+        } catch (e) {
+            // The answer came but its body could not be read: another thing from a refused request.
+            throw Object.assign(e instanceof Error ? e : new Error(String(e)), { how: 'unreadable' });
+        }
         const text = buf.toString('utf8');
-        return { status: res.status, headers: res.headers, text, buffer: buf, json() { return JSON.parse(text); } };
+        return { status: res.status, headers: res.headers, text, buffer: buf, how: 'read', json() { return JSON.parse(text); } };
     }
 
     async function dbDump() {
