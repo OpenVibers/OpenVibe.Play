@@ -37,7 +37,7 @@ function createDiscoveryRoutes() {
     r.get('/llms-full.txt', (_req, res) => res.redirect(301, `${GAMES_SITE}/llms-full.txt`));
 
     r.get('/llms.txt', (_req, res) => {
-        res.type('text/plain').set('Cache-Control', TEXT).send(seo.llmsTxt({
+        const llms = seo.llmsTxt({
             name: SITE_NAME,
             summary: 'The game services API behind OpenVibe games: achievements, leaderboards and cloud saves. The player pages are part of OpenVibe.Games.',
             details: 'Play keeps each game\'s title, achievements, boards and cloud saves and answers them as JSON. '
@@ -64,7 +64,13 @@ function createDiscoveryRoutes() {
                     { title: 'OpenVibe.Play README', url: 'https://github.com/OpenVibers/OpenVibe.Play#readme', note: 'the service and its API' },
                 ] },
             ],
-        }));
+        });
+        res.type('text/plain').set('Cache-Control', TEXT).send(llms
+            + '\n## Command line\n\nPublic Play JSON with curl and jq:\n\n```sh\n'
+            + 'curl -fsS "https://play.openvibe.network/openapi.json" | jq \'.paths | keys | length\'\n'
+            + 'curl -fsS "https://play.openvibe.network/api/v1/ping" | jq -r \'.service\'\n'
+            + 'curl -fsS "https://play.openvibe.network/api/v1/titles" | jq \'.titles | length\'\n'
+            + '```\n');
     });
 
     return r;

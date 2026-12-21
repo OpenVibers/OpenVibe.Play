@@ -83,6 +83,45 @@ const GAMES = 'https://openvibe.games';
             assert.ok(llms.text.includes('https://play.openvibe.network/api/v1/titles'));
         });
 
+        await check('the llms.txt command line recipes match and work against the local fixture', async () => {
+            const created = await t.get('/api/v1/titles/recipe-demo', {
+                bearer: t.network.serviceToken('games', ['play.title.manage']), method: 'PUT',
+                json: {
+                    name: 'Recipe Demo', url: 'https://openvibe.games/play?game=recipe-demo', summary: 'A recipe fixture.',
+                    achievements: [{ id: 'first', name: 'First', description: 'First achievement' }],
+                    boards: [{ id: 'best', name: 'Best round', kind: 'best' }],
+                },
+            });
+            assert.strictEqual(created.status, 201, created.text);
+            const llms = await t.get('/llms.txt');
+            assert.strictEqual(llms.status, 200);
+            const block = /## Command line[\s\S]*?```sh\n([\s\S]*?)```/.exec(llms.text);
+            assert.ok(block, 'llms.txt has a fenced Command line shell block');
+            assert.deepStrictEqual(block[1].split('\n').map((line) => line.trim()).filter(Boolean), [
+                `curl -fsS "https://play.openvibe.network/openapi.json" | jq '.paths | keys | length'`,
+                `curl -fsS "https://play.openvibe.network/api/v1/ping" | jq -r '.service'`,
+                `curl -fsS "https://play.openvibe.network/api/v1/titles" | jq '.titles | length'`,
+            ], 'all three complete printed recipes match exactly');
+
+            const spec = await t.get('/openapi.json');
+            assert.strictEqual(spec.status, 200);
+            assert.match(spec.headers.get('content-type') || '', /^application\/json/);
+            assert.deepStrictEqual(Object.keys(spec.json().paths).sort(), [
+                '/api/v1/titles/{title}', '/api/v1/titles/{title}/players/{guest}/adopt',
+                '/api/v1/titles/{title}/players/{player}/achievements', '/api/v1/titles/{title}/scores',
+                '/api/v1/titles/{title}/unlocks',
+            ], 'the OpenAPI path count is the actual five paths');
+            const ping = await t.get('/api/v1/ping');
+            assert.strictEqual(ping.status, 200);
+            assert.match(ping.headers.get('content-type') || '', /^application\/json/);
+            assert.strictEqual(ping.json().ok, true);
+            assert.strictEqual(ping.json().service, 'play');
+            const titles = await t.get('/api/v1/titles');
+            assert.strictEqual(titles.status, 200);
+            assert.match(titles.headers.get('content-type') || '', /^application\/json/);
+            assert.deepStrictEqual(titles.json().titles.map((title) => title.id), ['recipe-demo'], 'the titles recipe counts the seeded public title');
+        });
+
         await check('an unknown page is a plain 404, not the old home page', async () => {
             const r = await t.get('/nope');
             assert.strictEqual(r.status, 404);
