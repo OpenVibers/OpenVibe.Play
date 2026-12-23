@@ -6,7 +6,8 @@
  *   GET  /ping                                            public             liveness
  *   GET  /titles                                          public             every title, with its achievements and boards
  *   GET  /titles/:title                                   public             one title
- *   GET  /titles/:title/boards/:board?period=&page=       public             a leaderboard: rank, name, score (never a player id)
+ *   GET  /titles/:title/boards/:board?period=&season=&page=  public          a leaderboard: rank, name, score (never a player id);
+ *                                                                              a season counts only scores posted with it
  *   GET  /people/:subject/achievements                    public             a person's unlocks across every title (their profile:
  *                                                                              OpenVibe.Network's /@name and any site's showcase)
  *   GET  /achievements/feed                               public             recent person unlocks, cursor paginated
@@ -63,7 +64,9 @@ function createApi(ctx) {
     }));
     r.get('/titles/:title/boards/:board', reads, wrap(async (req, res) => {
         const page = req.query.page === undefined ? 1 : Number(req.query.page);
-        return res.json(await play.board(req.params.title, req.params.board, { period: String(req.query.period || 'all'), page }));
+        // An empty or repeated ?season= is refused (400), never read as "every season".
+        const season = req.query.season === undefined ? null : (typeof req.query.season === 'string' ? req.query.season : '');
+        return res.json(await play.board(req.params.title, req.params.board, { period: String(req.query.period || 'all'), season, page }));
     }));
 
     r.get('/achievements/feed', reads, wrap(async (req, res) => {

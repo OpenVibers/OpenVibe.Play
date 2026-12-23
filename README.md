@@ -109,11 +109,11 @@ Migrations run at boot.
 | Route | Who | What |
 |---|---|---|
 | `GET /titles`, `GET /titles/:title` | anyone (CORS) | the games, their achievements (with how many players have each) and boards |
-| `GET /titles/:title/boards/:board?period=week\|all&page=` | anyone (CORS) | a board: `rank`, `name`, `score`, `signed_in`, `unit` (`ms` for a time board, `points` otherwise) |
+| `GET /titles/:title/boards/:board?period=week\|all&season=&page=` | anyone (CORS) | a board: `rank`, `name`, `score`, `signed_in`, `unit` (`ms` for a time board, `points` otherwise); `season=<id>` counts only the scores posted with that season |
 | `GET /people/:subject/achievements` | anyone (CORS) | a person's unlocks in every game, `{ subject, total, titles }`: their profile on OpenVibe.Network and any site's showcase (only people, never a guest) |
 | `GET /me/achievements` | a person | their unlocks in every game |
 | `PUT /titles/:title` | `play.title.manage` | register or update a title: name, url, summary, achievements, boards |
-| `POST /titles/:title/scores` | `play.result.write` | `{ board, ref, entries: [{ player, name, score }] }`, up to 100; a `time` board's score is whole milliseconds from 0 to 86400000 |
+| `POST /titles/:title/scores` | `play.result.write` | `{ board, ref, entries: [{ player, name, score }], season?, world_version? }`, up to 100; a `time` board's score is whole milliseconds from 0 to 86400000; `season` and `world_version` tag the round and a repeat keeps the first ones |
 | `POST /titles/:title/unlocks` | `play.result.write` | `{ player, achievements: [id] }` → the new ones |
 | `POST /titles/:title/players/:guest/adopt` | `play.result.write` | `{ person: "usr_…" }`: a guest signed in |
 | `GET /titles/:title/players/:player/achievements` | `play.player.read` | a player's unlocks in your title |
