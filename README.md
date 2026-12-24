@@ -149,7 +149,7 @@ migrations/                  the schema (0001 the store, 0002 the retired merges
 AGPL-3.0. Part of the [OpenVibe network](https://openvibe.network).
 
 <!-- versions:start -->
-- openvibe-contracts: v0.493.0
+- openvibe-contracts: v0.494.0
 - openvibe-sdk: v0.242.0
 - openvibe-shared: v4.500.0
 <!-- versions:end -->
