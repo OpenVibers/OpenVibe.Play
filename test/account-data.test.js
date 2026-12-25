@@ -60,7 +60,7 @@ async function startNetworkStub() {
     try {
         await check('alice, bob and a guest play a title', async () => {
             await play.define('service:games', 'salvage-rush', { name: 'Salvage Rush', achievements: [{ id: 'first-haul', name: 'First Haul' }], boards: [{ id: 'best', name: 'Best round', kind: 'best' }] });
-            await play.recordScores('service:games', 'salvage-rush', { board: 'best', ref: 'r1', entries: [
+            await play.recordScores('service:games', 'salvage-rush', { board: 'best', ref: 'r1', season: 'winter-2026', world_version: 'sha256-4f2a9c1e', entries: [
                 { player: alice.subject, name: 'Alice', score: 400 }, { player: bob.subject, name: 'Bob', score: 300 }, { player: GUEST, name: 'Guest', score: 200 },
             ] });
             for (const p of [alice.subject, bob.subject, GUEST]) await play.unlock('service:games', 'salvage-rush', { player: p, achievements: ['first-haul'] });
@@ -73,6 +73,8 @@ async function startNetworkStub() {
             assert.strictEqual(part.auth, 'Bearer tok_play');
             assert.deepStrictEqual(part.body.files.map((f) => f.name).sort(), ['achievements.json', 'scores.json']);
             assert.strictEqual(Number(part.body.files.find((f) => f.name === 'scores.json').content[0].score), 400);
+            const score = part.body.files.find((f) => f.name === 'scores.json').content[0];
+            assert.deepStrictEqual([score.season, score.world_version], ['winter-2026', 'sha256-4f2a9c1e'], 'the export names the season and version of her score');
             assert.ok(!JSON.stringify(part.body).includes(bob.subject) && !JSON.stringify(part.body).includes(GUEST));
         });
 

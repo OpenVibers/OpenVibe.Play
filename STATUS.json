@@ -23,6 +23,7 @@
     "",
     "Cloud saves: up to 8 versioned slots per player per title (a stale write is refused), listed and deleted by the person at /me/saves",
     "Boards: each player's best, total or fastest time (milliseconds, ascending), this week (from Monday UTC) or all time, 25 a page, names and scores only",
+    "Seasons and world versions: a score post may name its season and world version, and a board read with ?season= counts only that season",
     "Pages: home (every game, this week's leaders), a title, a board, your achievements, the API docs, /updates",
     "Account export and deletion (ADR-033) at the loopback POST /internal/events, subscriptions created at boot"
   ],
