@@ -6,6 +6,7 @@
  *   Network   JWKS; /oauth/token (authorization_code + PKCE S256 for client `play`, refresh_token,
  *             client_credentials for `play` and for developer apps with Network's app rules:
  *             hashed secrets, sandbox audiences, cap = approved grants ∩ allowance for the audience);
+ *             (the client `play`'s secret is play-secret, or startNetwork({ clientSecret }));
  *             /oauth/revoke; /.well-known/openvibe; /api/v1/registry/services; and /api/v1/projects…
  *             with the same shapes, roles and problem codes as OpenVibe.Network's developer API
  *             (simplified: no audit paging, no rate limits). setDown(true) makes it refuse
@@ -48,7 +49,7 @@ function signJwt(claims, privateKey) {
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const RANK = { viewer: 1, developer: 2, admin: 3, owner: 4 };
 
-async function startNetwork({ sandboxAudiences = ['openvibe.events', 'openvibe.media'] } = {}) {
+async function startNetwork({ sandboxAudiences = ['openvibe.events', 'openvibe.media'], clientSecret = 'play-secret' } = {}) {
     const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
     const publicPem = publicKey.export({ type: 'spki', format: 'pem' });
     const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' });
@@ -261,7 +262,7 @@ async function startNetwork({ sandboxAudiences = ['openvibe.events', 'openvibe.m
             const body = ct.includes('json') ? JSON.parse(raw.toString('utf8') || '{}') : Object.fromEntries(new URLSearchParams(raw.toString('utf8')));
             st.tokenRequests.push({ grant_type: body.grant_type, client_id: body.client_id, audience: body.audience, scope: body.scope });
             if (body.client_id === 'play') {
-                if (body.client_secret !== 'play-secret') return json(401, { error: 'invalid_client', error_description: 'bad client secret' });
+                if (body.client_secret !== clientSecret) return json(401, { error: 'invalid_client', error_description: 'bad client secret' });
                 if (body.grant_type === 'authorization_code') {
                     const c = st.codes.get(body.code);
                     if (!c) return json(400, { error: 'invalid_grant', error_description: 'unknown code' });
