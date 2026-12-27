@@ -6,12 +6,14 @@
  *   define(owner, titleId, doc)            register or update a title the caller manages; definitions missing from doc
  *                                          are retired, never deleted (the unlocks and scores stay)
  *   removeSandbox(owner, titleId)          delete a sandbox title with everything in it (a production title stays)
- *   recordScores(owner, titleId, post)     { board, ref, entries: [{ player, name, score }], at? } → { recorded }
+ *   recordScores(owner, titleId, post)     { board, ref, entries: [{ player, name, score }], at?, season?, world_version? }
+ *                                          → { recorded }; season and world_version tag the whole round
  *   unlock(owner, titleId, post)           { player, achievements: [id…], at? } → { unlocked: [newly unlocked ids] }
  *   adopt(owner, titleId, guest, person)   move a guest's unlocks and scores to the person who signed in
  *   putSave / getSave / listSaves / deleteSave (owner, titleId, player, slot…)   a player's cloud save slots in a title
  *   mySaves(person) / deleteMySave(person, titleId, slot)                        a person's own slots, every title
- *   board(titleId, boardId, { period, page })  ranked entries: name and score, never a player id
+ *   board(titleId, boardId, { period, season, page })  ranked entries: name and score, never a player id; a season
+ *                                          counts only the rows posted with that season
  *   title(id) / titles()                   the public definitions, with how many players unlocked each achievement
  *   playerAchievements(player, { titleId })    a player's unlocks across titles (or in one)
  *
@@ -29,6 +31,8 @@ const MAX_SLOTS = 8;
 const MAX_SAVE_BYTES = 65536;
 const TITLE_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const DEF_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const SEASON_RE = /^[a-z0-9][a-z0-9._-]{0,39}$/;   // the same CHECK as migrations/0006_score_season.sql
+const WORLD_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$/;
 const PER_PAGE = 25;
 const MAX_ENTRIES = 100;
 const MAX_DEFS = 200;
@@ -64,6 +68,12 @@ function createPlay({ s }) {
         if (at === undefined || at === null) return s.now();
         if (!Number.isSafeInteger(at) || at < EARLIEST || at > s.now() + 60_000) fail(400, 'play.bad_time', 'at is epoch milliseconds, not in the future');
         return at;
+    };
+    /** An optional tag of a round: absent or null is none; anything else must be a well-formed id (never dropped). */
+    const tag = (v, re, detail) => {
+        if (v === undefined || v === null) return null;
+        if (typeof v !== 'string' || !re.test(v)) fail(400, 'play.bad_scores', detail);
+        return v;
     };
     const player = (p) => {
         if (!PLAYER_RE.test(String(p || ''))) fail(400, 'play.bad_player', 'player is a person (usr_…) or guest:<opaque> (8 to 128 of A-Z a-z 0-9 _ -)');
@@ -151,6 +161,8 @@ function createPlay({ s }) {
         const entries = post.entries;
         if (!Array.isArray(entries) || !entries.length || entries.length > MAX_ENTRIES) fail(400, 'play.bad_scores', `entries is a list of 1 to ${MAX_ENTRIES}`);
         const at = when(post.at);
+        const season = tag(post.season, SEASON_RE, 'season is the season id the round finished in: 1 to 40 of a-z 0-9 . _ - (starting with a letter or digit)');
+        const worldVersion = tag(post.world_version, WORLD_VERSION_RE, 'world_version is the version the round was played on: 1 to 128 of A-Z a-z 0-9 . _ : + - (starting with a letter or digit)');
         const rows = entries.map((e, i) => {
             const score = e && e.score;
             if (!Number.isSafeInteger(score) || score < 0 || (board.kind === 'time' && score > MAX_TIME_MS)) {
@@ -165,8 +177,9 @@ function createPlay({ s }) {
         let recorded = 0;
         await s.tx(async () => {
             for (const [p, name, score] of rows) {
-                recorded += await db.exec(`INSERT INTO play_scores (title_id, board_id, ref, player, player_name, score, at) VALUES ($1, $2, $3, $4, $5, $6, $7)
-                    ON CONFLICT (title_id, board_id, ref, player) DO NOTHING`, [titleId, board.id, ref, p, name, score, at]);
+                // A repeat of a round keeps what was first recorded, its season and version too.
+                recorded += await db.exec(`INSERT INTO play_scores (title_id, board_id, ref, player, player_name, score, at, season, world_version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                    ON CONFLICT (title_id, board_id, ref, player) DO NOTHING`, [titleId, board.id, ref, p, name, score, at, season, worldVersion]);
             }
         });
         return { recorded, repeated: rows.length - recorded };
@@ -211,8 +224,8 @@ function createPlay({ s }) {
             SELECT title_id, achievement_id, $2, unlocked_at FROM play_unlocks WHERE player = $1${all ? '' : ' AND title_id = $3'}
             ON CONFLICT (title_id, achievement_id, player) DO UPDATE SET unlocked_at = LEAST(play_unlocks.unlocked_at, excluded.unlocked_at)`, move);
         await db.exec(`DELETE FROM play_unlocks WHERE player = $1${all ? '' : ' AND title_id = $2'}`, drop);
-        const scores = await db.exec(`INSERT INTO play_scores (title_id, board_id, ref, player, player_name, score, at)
-            SELECT title_id, board_id, ref, $2, player_name, score, at FROM play_scores WHERE player = $1${all ? '' : ' AND title_id = $3'}
+        const scores = await db.exec(`INSERT INTO play_scores (title_id, board_id, ref, player, player_name, score, at, season, world_version)
+            SELECT title_id, board_id, ref, $2, player_name, score, at, season, world_version FROM play_scores WHERE player = $1${all ? '' : ' AND title_id = $3'}
             ON CONFLICT (title_id, board_id, ref, player) DO NOTHING`, move);
         await db.exec(`DELETE FROM play_scores WHERE player = $1${all ? '' : ' AND title_id = $2'}`, drop);
         // Save slots: the newer of a clashing pair wins (its version moves past both).
@@ -227,12 +240,13 @@ function createPlay({ s }) {
         return { unlocks, scores, saves };
     }
 
-    async function board(titleId, boardId, { period = 'all', page = 1 } = {}) {
+    async function board(titleId, boardId, { period = 'all', season = null, page = 1 } = {}) {
         const b = await db.maybe(`SELECT b.*, t.name AS title_name FROM play_boards b JOIN play_titles t ON t.id = b.title_id
             WHERE b.title_id = $1 AND b.id = $2`, [String(titleId || ''), String(boardId || '')]);
         if (!b) fail(404, 'play.unknown_board', 'no such board');
         if (!['all', 'week'].includes(period)) fail(400, 'play.bad_query', 'period is all or week');
         if (!Number.isSafeInteger(page) || page < 1 || page > 10_000) fail(400, 'play.bad_query', 'page is 1 or more');
+        if (season !== null && (typeof season !== 'string' || !SEASON_RE.test(season))) fail(400, 'play.bad_query', 'season is a season id: 1 to 40 of a-z 0-9 . _ -');
         const since = period === 'week' ? weekStart(s.now()) : 0;
         // A player's best score (best), the sum of theirs (sum), or their fastest time (time) in the period. A tie
         // goes to whoever got there first: the earliest post of a best score or fastest time, the earlier last post of
@@ -246,16 +260,17 @@ function createPlay({ s }) {
         const timeTie = b.kind === 'time'
             ? ', (SELECT MIN(seq) FROM s WHERE s.player = r0.player AND s.score = r0.score) AS reached_seq'
             : '';
-        const rows = await db.many(`WITH s AS (SELECT player, player_name, score, at, seq FROM play_scores WHERE title_id = $1 AND board_id = $2 AND at >= $3),
+        const rows = await db.many(`WITH s AS (SELECT player, player_name, score, at, seq FROM play_scores WHERE title_id = $1 AND board_id = $2 AND at >= $3
+                    AND ($6::text IS NULL OR season = $6)),
                 r0 AS (${ranked}),
                 r AS (SELECT r0.player, r0.score,
                         COALESCE(r0.reached, (SELECT MIN(at) FROM s WHERE s.player = r0.player AND s.score = r0.score)) AS reached${timeTie} FROM r0)
             SELECT r.player, r.score, r.reached, (SELECT player_name FROM s WHERE s.player = r.player ORDER BY at DESC, seq DESC LIMIT 1) AS name,
                 COUNT(*) OVER () AS total
-            FROM r ORDER BY r.score ${order}, r.reached ASC${b.kind === 'time' ? ', r.reached_seq ASC' : ''}, r.player ASC LIMIT $4 OFFSET $5`, [b.title_id, b.id, since, PER_PAGE, (page - 1) * PER_PAGE]);
+            FROM r ORDER BY r.score ${order}, r.reached ASC${b.kind === 'time' ? ', r.reached_seq ASC' : ''}, r.player ASC LIMIT $4 OFFSET $5`, [b.title_id, b.id, since, PER_PAGE, (page - 1) * PER_PAGE, season]);
         const total = rows.length ? Number(rows[0].total) : 0;
         return {
-            title: b.title_id, title_name: b.title_name, board: b.id, name: b.name, kind: b.kind, unit: unitOf(b.kind), period, page,
+            title: b.title_id, title_name: b.title_name, board: b.id, name: b.name, kind: b.kind, unit: unitOf(b.kind), period, ...(season !== null ? { season } : {}), page,
             pages: Math.max(1, Math.ceil(total / PER_PAGE)), total, ...(period === 'week' ? { since: new Date(since).toISOString() } : {}),
             entries: rows.map((r, i) => ({ rank: (page - 1) * PER_PAGE + i + 1, name: r.name, score: Number(r.score), signed_in: r.player.startsWith('usr_') })),
         };
@@ -372,4 +387,4 @@ function createPlay({ s }) {
         putSave, getSave, listSaves, deleteSave, mySaves, deleteMySave };
 }
 
-module.exports = { createPlay, PlayError, PLAYER_RE, TITLE_RE, SLOT_RE, MAX_SLOTS, MAX_SAVE_BYTES, MAX_TIME_MS, MAX_SANDBOX_TITLES, SANDBOX_PREFIX, isSandbox, weekStart, PER_PAGE };
+module.exports = { createPlay, PlayError, PLAYER_RE, TITLE_RE, SLOT_RE, MAX_SLOTS, MAX_SAVE_BYTES, MAX_TIME_MS, MAX_SANDBOX_TITLES, SANDBOX_PREFIX, SEASON_RE, WORLD_VERSION_RE, isSandbox, weekStart, PER_PAGE };

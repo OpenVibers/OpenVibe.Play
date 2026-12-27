@@ -2,6 +2,13 @@
 
 All notable changes to OpenVibe.Play.
 
+## Unreleased
+
+- **Seasons and world versions on scores.** A score post may name the round's `season` and the `world_version` it was
+  played on (migration 0006; both optional, checked, and a repeat keeps the first ones). `?season=<id>` on a board
+  counts only that season's scores, alone or with `period=week`; the all-scores board is unchanged, and rows from before
+  are in no season. Guest adoption and account merges carry both, and the account export names them.
+
 ## 0.2.0 — 2026-10-14
 
 - **Account merges (ADR-029).** Play subscribes to `network.subject.merged`: the folded account's unlocks (the earliest

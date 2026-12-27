@@ -7,13 +7,13 @@
   "runtime": "node 22, express 4, PostgreSQL 18 (openvibe-sdk/db, async) + Valkey 9",
   "port": "5040",
   "domain": "play.openvibe.network",
-  "contracts": "openvibe-contracts v0.491.0",
-  "sdk": "openvibe-sdk v0.240.0",
-  "shared": "openvibe-shared v4.495.0",
+  "contracts": "openvibe-contracts v0.511.0",
+  "sdk": "openvibe-sdk v0.256.0",
+  "shared": "openvibe-shared v4.537.0",
   "packages": [
-    "openvibe-contracts v0.491.0",
-    "openvibe-sdk v0.240.0",
-    "openvibe-shared v4.495.0"
+    "openvibe-contracts v0.511.0",
+    "openvibe-sdk v0.256.0",
+    "openvibe-shared v4.537.0"
   ],
   "summary": "OpenVibe.Play — achievements and leaderboards for every OpenVibe game (Games ADR-0007 decision 10). A title is registered by its own principal (a game's service or app token), which alone writes to it: achievements (with hidden ones), boards that rank each player's best score, the sum of theirs or their fastest time in milliseconds, this week and all time, idempotent score and unlock posts, and guests adopted by the person who signs in. Boards and titles are public reads (CORS) and pages; people's rows are in the account export and erased with the account.",
   "works": [
@@ -23,6 +23,7 @@
     "",
     "Cloud saves: up to 8 versioned slots per player per title (a stale write is refused), listed and deleted by the person at /me/saves",
     "Boards: each player's best, total or fastest time (milliseconds, ascending), this week (from Monday UTC) or all time, 25 a page, names and scores only",
+    "Seasons and world versions: a score post may name its season and world version, and a board read with ?season= counts only that season",
     "Pages: home (every game, this week's leaders), a title, a board, your achievements, the API docs, /updates",
     "Account export and deletion (ADR-033) at the loopback POST /internal/events, subscriptions created at boot"
   ],
@@ -46,5 +47,5 @@
     "account export and deletion"
   ],
   "deployment": "openvibe-ovh: unit openvibe-play.service on 127.0.0.1:5040 (git checkout /opt/play.openvibe.network, env /etc/openvibe/play.env, database ov_play), deployed with `sudo ovhost deploy play`; nginx vhost from deploy/nginx (ov-vhost-install) on the openvibe.network wildcard certificate.",
-  "updated": "2026-12-23"
+  "updated": "2026-12-27"
 }

@@ -23,7 +23,7 @@ const { check, done } = require('./helpers/boot');
 
         await check('the time-board migration applies over existing best and sum boards', async () => {
             const migrated = await db.migrate({ dir: MIGRATIONS });
-            assert.deepStrictEqual(migrated.applied.map((m) => m.id), ['0005']);
+            assert.deepStrictEqual(migrated.applied.map((m) => m.id)[0], '0005');
             assert.deepStrictEqual((await db.many('SELECT id, kind FROM play_boards ORDER BY id')).map((b) => [b.id, b.kind]),
                 [['best', 'best'], ['sum', 'sum']]);
             await db.exec("INSERT INTO play_boards (title_id, id, name, kind) VALUES ('surf-ride', 'time', 'Fastest run', 'time')");

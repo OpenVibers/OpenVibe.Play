@@ -13,7 +13,7 @@ const { createAccountData, TOPICS } = require('openvibe-sdk/account-data');
 
 const TABLES = [
     { table: 'play_unlocks', subject: 'player', file: 'achievements.json', columns: ['title_id', 'achievement_id', 'unlocked_at'], order: 'unlocked_at' },
-    { table: 'play_scores', subject: 'player', file: 'scores.json', columns: ['title_id', 'board_id', 'ref', 'player_name', 'score', 'at'], order: 'at' },
+    { table: 'play_scores', subject: 'player', file: 'scores.json', columns: ['title_id', 'board_id', 'ref', 'player_name', 'score', 'at', 'season', 'world_version'], order: 'at' },
     { table: 'play_saves', subject: 'player', file: 'saves.json', columns: ['title_id', 'slot', 'data', 'version', 'created_at', 'updated_at'], order: 'updated_at' },
 ];
 

@@ -51,7 +51,7 @@ function createDiscoveryRoutes() {
                 ] },
                 { title: 'API (still on this host)', links: [
                     { title: 'GET /api/v1/titles', url: `${SITE}/api/v1/titles`, note: 'every game, its achievements and boards (JSON, public)' },
-                    { title: 'GET /api/v1/titles/:title/boards/:board?period=week|all', url: `${SITE}/api/v1/titles`, note: 'a board: rank, name, score, never a player id' },
+                    { title: 'GET /api/v1/titles/:title/boards/:board?period=week|all&season=', url: `${SITE}/api/v1/titles`, note: 'a board: rank, name, score, never a player id; one season\'s scores with season=' },
                     { title: 'GET /api/v1/people/:subject/achievements', url: `${SITE}/api/v1/people`, note: 'a person\'s unlocks in every game' },
                 ] },
                 { title: 'Machine-readable', links: [

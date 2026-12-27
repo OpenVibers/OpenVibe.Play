@@ -85,10 +85,11 @@ site's session. Public title/board/profile reads answer every origin (CORS) and 
 
 ## API (`/api/v1`)
 
-Anyone (CORS): `GET /titles`, `GET /titles/:title`, `GET /titles/:title/boards/:board?period=week|all&page=`,
+Anyone (CORS): `GET /titles`, `GET /titles/:title`, `GET /titles/:title/boards/:board?period=week|all&season=&page=`,
 `GET /people/:subject/achievements`. A person: `GET /me/achievements`, `GET /me/saves`,
 `DELETE /me/saves/:title/:slot`. A title's principal: `PUT /titles/:title`, `DELETE /titles/:title` (sandbox only),
-`POST /titles/:title/scores` (up to 100 entries; a `time` board's score is whole ms 0–86400000),
+`POST /titles/:title/scores` (up to 100 entries; a `time` board's score is whole ms 0–86400000; optional `season` and
+`world_version` tag the round),
 `POST /titles/:title/unlocks`, `POST /titles/:title/players/:guest/adopt`,
 `GET|PUT|DELETE /titles/:title/players/:player/saves[/:slot]` (a stale `version` is 409; list omits the data),
 `GET /titles/:title/players/:player/achievements` (`play.player.read`). Machine endpoints `/api/health`, `/api/ready`,
